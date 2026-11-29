@@ -61,6 +61,14 @@ Invoke-Az storage account blob-service-properties update --account-name $stateAc
 Invoke-Az storage container-rm create --storage-account $stateAccount -g $StateResourceGroup -n tfstate -o none
 $stateId = (Invoke-Az storage account show -n $stateAccount -g $StateResourceGroup --query id -o tsv)
 
+# Owner/Contributor do not include blob data access. Grant it to whoever runs this script so
+# 'terraform init -migrate-state' works locally (this is a user; skipped for service principals).
+$me = & az ad signed-in-user show --query id -o tsv 2>$null
+if ($LASTEXITCODE -eq 0 -and $me) {
+  Invoke-Az role assignment create --assignee-object-id $me --assignee-principal-type User `
+    --role 'Storage Blob Data Contributor' --scope $stateId -o none
+}
+
 # --- Identities + federated credentials -------------------------------------------------------
 $identities = @{
   plan  = @{

@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  TF_VERSION: "~> 1.12"
+  TF_VERSION: "~> 1.16"
   TF_IN_AUTOMATION: "true"
   TF_INPUT: "false"
 
