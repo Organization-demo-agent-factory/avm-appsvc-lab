@@ -168,16 +168,71 @@ Documentation-only changes (for example this README) do not trigger either workf
 
 Private repositories need GitHub Team or higher for environment approval gates.
 
-### Set up your own copy
+## Use this in your own organization
+
+**Which repo to start from**
+
+| Your situation | Start from |
+|---|---|
+| A shared dev subscription where your platform team **pre-creates the resource group** and you have rights on that group only | The **`solution`** folder of [rebmid/avm-appsvc-lab](https://github.com/rebmid/avm-appsvc-lab). Its `bootstrap.ps1` has `-ResourceGroup`, and `config/dev.tfvars` has a `resource_group_name` setting, so nothing is granted at subscription level |
+| A sandbox subscription where you can create the resource group and grant subscription-level roles | This repository. Its `bootstrap.ps1` scopes the apply identity to the subscription |
+
+This repository's `bootstrap.ps1` does **not** accept `-ResourceGroup`. If you only have rights on one group, use the lab repo.
+
+**Steps** (PowerShell, signed in with `az login` and `gh auth login`; `gh` needs the `workflow` scope to push workflow files)
 
 ```powershell
-# Needs az and gh signed in. gh needs the "workflow" scope to push workflow files.
+# 1. Create an empty repo in YOUR organization and clone it.
+#    Private repos need GitHub Team or higher for environment approvals. Public repos work on Free.
+gh repo create <org>/<repo> --private --clone
+cd <repo>
+
+# 2. Copy the code into it (robocopy keeps hidden folders such as .github; exit codes below 8 mean success).
+git clone https://github.com/rebmid/avm-appsvc-lab.git $env:TEMP\avm-lab
+robocopy $env:TEMP\avm-lab\solution . /E /XD .terraform
+
+# 3. Edit config/dev.tfvars: workload, environment, region, tags, and uncomment resource_group_name.
+
+# 4. Deploy once from your laptop so the pipeline's first plan has nothing to create.
+Copy-Item terraform.tfvars.example terraform.tfvars    # set the SQL admin values and resource_group_name
+$env:ARM_SUBSCRIPTION_ID = (az account show --query id -o tsv)
+terraform init; terraform plan -var-file=config/dev.tfvars -out tfplan; terraform apply tfplan
+
+# 5. One-time bootstrap: state storage, two OIDC identities, GitHub variables and the approval gate.
+./bootstrap.ps1 -GitHubOrg <org> -GitHubRepo <repo> -ResourceGroup <rg> -ConfigureGitHub `
+  -ApproverGitHubUser <your-github-user> `
+  -SqlEntraAdminLogin '<upn-or-group>' -SqlEntraAdminObjectId '<object-id>'
+
+# 6. Move local state to the remote backend. Run the exact command the script prints:
+#    terraform init -migrate-state -backend-config=...
+
+# 7. Commit and push main. The CD workflow runs, plans, and waits for approval.
+#    With state migrated correctly the plan shows "No changes".
+git add .; git commit -m "Initial Terraform and pipeline"; git push -u origin main
+```
+
+Then in GitHub: add required reviewers on the `dev` environment (the script does this for the user you pass), protect `main` (require a pull request and the `Terraform CI` checks), and make a first change through a pull request.
+
+**Before you start, confirm**
+
+- GitHub Actions and environments are allowed in your organization, and which plan you are on (approval gates on private repos need Team or higher).
+- Your tenant allows the workload identity federation the script creates (Entra app registrations or managed identities with federated credentials).
+- `config/dev.tfvars` matches your local `terraform.tfvars` (workload, environment, region, tags, resource group). Different names make the first plan replace every resource.
+- The pipeline uses GitHub-hosted runners and only talks to Azure Resource Manager, so it works with private-only resources. A self-hosted runner in the VNet is needed only for data-plane work such as creating the SQL database user.
+
+## Re-create this demo repo (subscription-scoped)
+
+```powershell
 ./bootstrap.ps1 -GitHubOrg <org> -GitHubRepo <repo> -ConfigureGitHub `
   -ApproverGitHubUser <your-github-user> `
   -SqlEntraAdminLogin '<upn-or-group>' -SqlEntraAdminObjectId '<object-id>'
 ```
 
-Then edit `config/dev.tfvars`, migrate local state to the remote backend with the command the script prints, and push `main`.
+Then edit `config/dev.tfvars`, migrate local state with the command the script prints, and push `main`.
+
+## About the `cost_center` tag
+
+`cost_center = "ede-lab"` in [config/dev.tfvars](config/dev.tfvars) is not part of the architecture. It was added through pull request #1 as the **live demo change**: a harmless, tag-only edit that shows the whole loop (pull request, plan comment, merge, approval, apply) without touching anything that matters. Remove or replace it with your own tagging standard.
 
 ## Run it locally
 
