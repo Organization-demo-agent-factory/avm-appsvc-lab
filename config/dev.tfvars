@@ -11,5 +11,5 @@ location_short = "wus3"
 tags = {
   environment = "lab"
   owner       = "rebmid"
-  cost_center = "ede-lab"
+  cost_center = "ede-lab-2"
 }
