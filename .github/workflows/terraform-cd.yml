@@ -35,7 +35,7 @@ jobs:
     env:
       ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID_PLAN }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: hashicorp/setup-terraform@v3
         with:
@@ -71,7 +71,7 @@ jobs:
     env:
       ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID_APPLY }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: hashicorp/setup-terraform@v3
         with:
