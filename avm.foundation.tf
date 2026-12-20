@@ -10,7 +10,7 @@ module "resource_group" {
 
 module "log_analytics" {
   source  = "Azure/avm-res-operationalinsights-workspace/azurerm"
-  version = "0.7.0"
+  version = "0.8.0"
 
   name                                      = local.names.law
   location                                  = var.location

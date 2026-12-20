@@ -42,7 +42,7 @@ module "app_service_plan" {
 
 module "web_app" {
   source  = "Azure/avm-res-web-site/azurerm"
-  version = "0.25.0"
+  version = "0.25.1"
 
   name                     = local.names.web_app
   location                 = var.location
